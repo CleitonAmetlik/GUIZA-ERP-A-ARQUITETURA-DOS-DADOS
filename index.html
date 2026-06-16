@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pitch de Negócios: Arquitetura GuizaLocadora e Banco de Dados (17 Tabelas)</title>
+    
+    <style>
+        /* ==========================================================================
+           1. VARIÁVEIS E RESET GLOBAL
+           ========================================================================== */
+        :root {
+            --bg-escuro: #0f172a; --bg-painel: #1e293b; --bg-claro: #f8fafc; --bg-erp: #f1f5f9;
+            --azul: #3b82f6; --azul-hover: #2563eb; --verde: #10b981; 
+            --vermelho: #ef4444; --amarelo: #facc15; --roxo: #8b5cf6;
+            --texto-claro: #f8fafc; --texto-escuro: #0f172a; --texto-suave: #94a3b8;
+            --fonte-main: system-ui, -apple-system, sans-serif;
+            --fonte-codigo: "Fira Code", monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--fonte-main); }
+        body { background: var(--bg-escuro); color: var(--texto-claro); overflow: hidden; }
+
+        ::-webkit-scrollbar { width: 12px; height: 12px; }
+        ::-webkit-scrollbar-track { background: var(--bg-painel); }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 6px; border: 3px solid var(--bg-painel); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--azul); }
+
+        /* ==========================================================================
+           2. SISTEMA DE SLIDES DA APRESENTAÇÃO
+           ========================================================================== */
+        #camada-slides {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle at top right, #1e293b 0%, #020617 100%);
+            z-index: 100;
+        }
+
+        .slide { 
+            display: none; 
+            width: 100%; height: 100%; padding: 40px 80px; 
+            flex-direction: column; overflow-y: auto; 
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .slide.ativo { display: flex; }
+        .slide-centro { justify-content: center; align-items: center; text-align: center; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Textos dos Slides */
+        .slide-tag { color: var(--amarelo); font-size: 1.2rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; }
+        .slide-h1 { font-size: 3.5rem; font-weight: 900; color: white; line-height: 1.1; margin-bottom: 20px; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .slide-p { font-size: 1.3rem; color: var(--texto-suave); max-width: 1000px; margin-bottom: 30px; line-height: 1.6; }
+
+        /* Painel HQ - Storytelling */
+        .painel-hq { background: rgba(30, 41, 59, 0.8); border: 2px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 40px; width: 100%; max-width: 1100px; display: flex; gap: 40px; justify-content: center; align-items: flex-end; margin: 20px auto; box-shadow: 0 10px 30px rgba(0,0,0,0.5); backdrop-filter: blur(10px); }
+        .ator { display: flex; flex-direction: column; align-items: center; width: 48%; }
+        .fala { background: white; color: var(--bg-escuro); padding: 25px; border-radius: 15px; font-size: 1.25rem; font-weight: 700; text-align: center; position: relative; margin-bottom: 20px; border: 4px solid var(--azul); }
+        .fala::after { content: ''; position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%); border-width: 16px 16px 0; border-style: solid; border-color: var(--azul) transparent transparent transparent; }
+        .fala::before { content: ''; position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); border-width: 12px 12px 0; border-style: solid; border-color: white transparent transparent transparent; z-index: 1; }
+        .emoji { font-size: 6rem; line-height: 1; margin-bottom: 10px; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5)); }
+        .nome { background: var(--azul); padding: 5px 20px; border-radius: 20px; font-weight: bold; font-size: 1.1rem; }
+
+        /* Lista de Tabelas em Grid nos Slides */
+        .grid-tabelas-slides { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 10px; }
+        .item-tabela-slide { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid var(--azul); }
+        .item-tabela-slide strong { color: var(--amarelo); font-family: var(--fonte-codigo); display: block; margin-bottom: 5px; }
+        .item-tabela-slide p { font-size: 1rem; color: #cbd5e1; line-height: 1.4; }
+
+        /* MER Diagram Estrutura */
+        .diagrama { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 30px 0; padding: 30px; background: rgba(0,0,0,0.2); border-radius: 16px; flex-wrap: wrap;}
+        .entidade { background: #1e3a8a; border: 2px solid #60a5fa; padding: 15px 30px; font-weight: bold; font-size: 1.2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .relacionamento { background: transparent; border: 2px dashed var(--amarelo); color: var(--amarelo); padding: 10px; transform: rotate(45deg); display: flex; justify-content: center; align-items: center; width: 90px; height: 90px; }
+        .relacionamento span { transform: rotate(-45deg); font-weight: bold; text-align: center; font-size: 0.9rem;}
+        .linha { height: 3px; background: #475569; width: 40px; }
+        .box-sql { background: #000; color: #38bdf8; font-family: var(--fonte-codigo); padding: 20px; border-radius: 8px; border: 1px solid #334155; font-size: 1.1rem; overflow-x: auto; white-space: pre; margin-top: 20px;}
+
+        /* Controles de Navegação dos Slides */
+        .controles-slides { position: fixed; bottom: 30px; right: 40px; display: flex; gap: 15px; z-index: 1000; background: rgba(15, 23, 42, 0.9); padding: 10px 20px; border-radius: 30px; border: 1px solid rgba(255,255,255,0.1); }
+        .btn { background: var(--azul); color: white; border: none; padding: 12px 25px; border-radius: 25px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn:hover:not(:disabled) { background: var(--azul-hover); transform: translateY(-2px); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-sec { background: var(--bg-painel); border: 1px solid #475569; }
+        .contador-slide { color: white; display: flex; align-items: center; font-family: var(--fonte-codigo); font-size: 1.2rem; margin: 0 10px; font-weight: bold;}
+
+        /* ==========================================================================
+           3. SISTEMA DO SIMULADOR ERP
+           ========================================================================== */
+        #camada-erp { display: none; width: 100vw; height: 100vh; background: var(--bg-erp); color: var(--texto-escuro); grid-template-columns: 300px 1fr; }
+
+        .sidebar { background: var(--bg-escuro); display: flex; flex-direction: column; border-right: 1px solid #334155; overflow-y: auto; }
+        .logo { font-size: 1.6rem; font-weight: 900; color: white; text-align: center; padding: 25px 0; border-bottom: 1px solid #1e293b; position: sticky; top: 0; z-index: 10; background: var(--bg-escuro); }
+        .logo span { color: var(--azul); }
+        
+        .titulo-menu { color: var(--texto-suave); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; padding: 20px 20px 10px 20px; font-weight: bold; }
+        .menu-item { padding: 12px 20px; color: #cbd5e1; font-weight: 600; cursor: pointer; transition: 0.2s; border-left: 4px solid transparent; font-size: 0.95rem; display: flex; align-items: center; gap: 10px; }
+        .menu-item:hover, .menu-item.ativo { background: #1e293b; color: white; border-left-color: var(--azul); }
+        
+        .btn-encerrar { margin-top: 20px; padding: 15px 20px; color: var(--vermelho); border-top: 1px solid #1e293b; cursor: pointer; font-weight: bold; text-align: center; transition: 0.2s; }
+        .btn-encerrar:hover { background: rgba(239, 68, 68, 0.1); }
+
+        .main-erp { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .topbar { background: white; height: 75px; min-height: 75px; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; border-bottom: 1px solid #e2e8f0; }
+        .titulo-aba { font-size: 1.4rem; font-weight: 800; color: var(--texto-escuro); }
+        
+        .viewport { flex: 1; padding: 30px 40px; overflow-y: auto; background: var(--bg-erp); position: relative; }
+        .aba-erp { display: none; animation: fadeInABA 0.4s ease; }
+        .aba-erp.ativa { display: block; }
+        @keyframes fadeInABA { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Caixa de explicação técnica no ERP */
+        .info-explicacao-tabela { background: #eff6ff; border-left: 5px solid var(--azul); padding: 15px; border-radius: 8px; margin-bottom: 25px; color: #1e3a8a; font-size: 1.1rem; line-height: 1.5; }
+
+        .card { background: white; border-radius: 12px; padding: 30px; margin-bottom: 30px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+        .card-header { font-size: 1.2rem; font-weight: 800; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 2px solid #f1f5f9; color: var(--azul); }
+        
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        .form-grupo { display: flex; flex-direction: column; gap: 8px; }
+        .form-grupo label { font-size: 0.85rem; font-weight: 800; color: #475569; text-transform: uppercase; }
+        .input-form { padding: 12px 15px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 1rem; outline: none; background: #f8fafc; }
+        .input-form:focus { border-color: var(--azul); background: white; }
+
+        .btn-submit { background: var(--azul); color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-submit:hover { background: var(--azul-hover); }
+
+        .table-wrapper { max-height: 400px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: white; }
+        .data-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .data-table th { position: sticky; top: 0; background: #f1f5f9; padding: 15px; font-size: 0.85rem; text-transform: uppercase; font-weight: 800; border-bottom: 2px solid #cbd5e1; z-index: 2; color: #475569;}
+        .data-table td { padding: 15px; border-bottom: 1px solid #f1f5f9; }
+        
+        .btn-acao { padding: 6px 12px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; color: white; margin-right: 5px; }
+        .btn-editar { background: var(--amarelo); color: black; }
+        .btn-excluir { background: var(--vermelho); }
+
+        #toasts { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--bg-escuro); color: white; padding: 15px 25px; border-radius: 8px; border-left: 5px solid var(--azul); font-weight: bold; animation: entraToast 0.3s forwards, saiToast 0.3s forwards 4s; }
+        @keyframes entraToast { from { transform: translateX(120%); } to { transform: translateX(0); } }
+        @keyframes saiToast { to { transform: translateX(120%); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <div id="camada-slides">
+        
+        <div class="slide ativo slide-centro" id="slide-1">
+            <div class="slide-tag">Pitch de Solução Tecnológica</div>
+            <h1 class="slide-h1">GUIZA ERP: A ARQUITETURA DOS DADOS</h1>
+            <p class="slide-p" style="margin: 0 auto 40px auto;">
+                Como escalamos uma locadora de veículos do caos do Excel para a consistência absoluta de um Banco de Dados Relacional em 3ª Forma Normal com 17 Tabelas Independentes.
+            </p>
+            <div style="background: rgba(255,255,255,0.05); padding: 30px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); text-align: left; max-width: 600px; margin: 0 auto;">
+                <p style="font-size: 1.2rem; color: #cbd5e1; margin-bottom: 10px;"><strong>Administrador de Banco de Dados:</strong> Cleitinho</p>
+                <p style="font-size: 1.2rem; color: #cbd5e1;"><strong>Fundador / CEO:</strong> Guizinho</p>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-2">
+            <div class="slide-tag">1. Contextualização do problema</div>
+            <h2 class="slide-h1">O Nascimento da Locadora e o Caos do Excel</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">No começo eu tinha só 3 carros. Anotava os clientes, carros e pagamentos no Excel e era super tranquilo! Mas a clientela explodiu, a planilha travou, misturei dados de manutenção com contratos e me perdi completamente! Socorro!</div>
+                    <div class="emoji">🤯</div>
+                    <div class="nome">Guizinho (Fundador)</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Calma, Guizinho! Planilhas não possuem travas de integridade nem suporte a transações concorrentes. Para salvar o negócio e garantir o crescimento, precisamos de um Banco de Dados Relacional modelado profissionalmente! Fui contratado para isso.</div>
+                    <div class="emoji">🤓</div>
+                    <div class="nome">Cleitinho (Arquiteto de Dados)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-3">
+            <div class="slide-tag">2. Objetivo geral</div>
+            <h2 class="slide-h1">A Meta Estratégica do Projeto</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Cleitinho, qual é o nosso objetivo final para tirar a minha empresa dessa crise operacional?</div>
+                    <div class="emoji">🤔</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Nosso Objetivo Geral é projetar e implementar a arquitetura completa de um Banco de Dados Relacional altamente normalizado, composto por 17 tabelas, capaz de unificar e assegurar as operações comerciais, logísticas e contábeis do GuizaLocadora.</div>
+                    <div class="emoji">🎯</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-4">
+            <div class="slide-tag">3. Objetivos específicos</div>
+            <h2 class="slide-h1">Os Pilares de Execução</h2>
+            <p class="slide-p">Para cumprir o objetivo geral, traçamos as seguintes metas de engenharia:</p>
+            <div style="background: #1e293b; padding: 40px; border-radius: 12px; border-left: 5px solid var(--azul);">
+                <ul style="color: #cbd5e1; font-size: 1.4rem; line-height: 2; margin-left: 20px;">
+                    <li><strong>Mapear</strong> com precisão todas as regras de negócio da locadora de veículos.</li>
+                    <li><strong>Estruturar</strong> os dados isolando entidades primárias e dependências transitivas.</li>
+                    <li><strong>Aplicar</strong> os níveis mais rígidos de Normalização até a Terceira Forma Normal.</li>
+                    <li><strong>Construir</strong> restrições de chaves primárias, estrangeiras e domínios no SGBD.</li>
+                    <li><strong>Validar</strong> o modelo com um protótipo de software ERP funcional em tempo real.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-5">
+            <div class="slide-tag">4. Metodologia</div>
+            <h2 class="slide-h1">Como a Arquitetura foi Construída</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Como você organizou o desenvolvimento para garantir que não esqueceríamos nenhum detalhe da operação, Cleitinho?</div>
+                    <div class="emoji">🤷‍♂️</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Seguimos a abordagem clássica de modelagem de dados descendente (Top-Down): primeiro capturamos a lógica abstrata do negócio (Modelo Conceitual), evoluímos para a estrutura relacional (Modelo Lógico) e finalizamos no código SQL puro (Modelo Físico).</div>
+                    <div class="emoji">📚</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-6">
+            <div class="slide-tag">5. Fundamentação teórica</div>
+            <h2 class="slide-h1">O Perigo das Anomalias Estruturais</h2>
+            <p class="slide-p">Quando os dados de clientes, veículos e finanças são empilhados em uma única tabela linear, surgem falhas catastróficas para o negócio:</p>
+            <div style="background: #1e293b; padding: 30px; border-radius: 12px; border-left: 5px solid var(--vermelho);">
+                <h3 style="color: var(--vermelho); margin-bottom: 10px;">Anomalia de Inserção</h3>
+                <p style="color: #cbd5e1; font-size: 1.2rem; margin-bottom: 20px;">Impossibilidade de cadastrar uma nova categoria de veículo tarifária se a locadora ainda não comprou um veículo físico para associar a ela.</p>
+                <h3 style="color: var(--vermelho); margin-bottom: 10px;">Anomalia de Exclusão</h3>
+                <p style="color: #cbd5e1; font-size: 1.2rem;">Se excluirmos o histórico de um contrato antigo de locação finalizado, deletamos por acidente o telefone e o endereço daquele cliente do nosso sistema.</p>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-7">
+            <div class="slide-tag">6. Banco de dados relacionais</div>
+            <h2 class="slide-h1">O Poder do Modelo Relacional</h2>
+            <p class="slide-p">Baseado na teoria matemática dos conjuntos de Edgar Frank Codd, o modelo organiza as informações em estruturas bidimensionais rígidas chamadas tabelas.</p>
+            <div style="display: flex; gap: 20px; align-items: center; justify-content: center; background: #1e293b; padding: 30px; border-radius: 12px;">
+                <div style="flex: 1; text-align: center;">
+                    <h3 style="color: var(--azul); font-size: 1.5rem; margin-bottom: 15px;">Do Isolamento à Integração</h3>
+                    <p style="color: #cbd5e1; font-size: 1.2rem;">Em vez de carregar arquivos pesados contendo redundâncias, o SGBD cruza registros minúsculos de tabelas distintas através de ponteiros relacionais indexados, poupando memória e multiplicando a velocidade de busca.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-8">
+            <div class="slide-tag">7. Integridade dos dados</div>
+            <h2 class="slide-h1">Garantindo a Consistência Referencial</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Um funcionário novo tentou apagar o cadastro de um veículo que estava na rua rodando com um cliente. O sistema aceitou?</div>
+                    <div class="emoji">😱</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">De forma alguma! Implementei restrições integridade ativa (Constraints). O banco de dados rejeita a exclusão do veículo porque há um contrato de locação ativo acoplado à chave dele. Isso impede dados órfãos!</div>
+                    <div class="emoji">🛡️</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-9">
+            <div class="slide-tag">8. Modelo Entidade-Relacionamento</div>
+            <h2 class="slide-h1">A Modelagem Abstrata (MER)</h2>
+            <p class="slide-p">Mapeamos o ecossistema comercial do Guizinho separando os objetos reais (Entidades) e as interações existentes entre eles (Relacionamentos).</p>
+            
+            <div class="diagrama">
+                <div class="entidade">CLIENTE</div>
+                <div class="linha"></div><div class="relacionamento"><span>SOLICITA</span></div><div class="linha"></div>
+                <div class="entidade">RESERVA</div>
+                <div class="linha"></div><div class="relacionamento"><span>VIRA</span></div><div class="linha"></div>
+                <div class="entidade" style="background: #047857; border-color: #34d399;">LOCAÇÃO</div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-10">
+            <div class="slide-tag">9. Entidades e atributos</div>
+            <h2 class="slide-h1">Refinando a Anatomia das Tabelas</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Cleitinho, entendi as caixas de tabelas, mas como o banco sabe o que é o CPF do cliente e qual a placa do veículo?</div>
+                    <div class="emoji">🧐</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Esses campos específicos são os Atributos. Cada entidade possui características atômicas obrigatórias ou opcionais que definem as colunas exatas da tabela, encapsulando metadados como tipos de texto, números e datas.</div>
+                    <div class="emoji">🧠</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-11">
+            <div class="slide-tag">10. Chaves primárias</div>
+            <h2 class="slide-h1">A Identidade Única dos Registros (PK)</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Se eu tiver dez clientes cadastrados com o nome de 'João da Silva', o sistema não vai misturar as contas e boletos deles?</div>
+                    <div class="emoji">🤔</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Não, pois aplicamos a Chave Primária (Primary Key). Cada registro possui um código sequencial numérico indexado ou identificador natural imutável e exclusivo. O SGBD proíbe terminantemente duplicidade de chaves primárias.</div>
+                    <div class="emoji">🔑</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-12">
+            <div class="slide-tag">11. Cardinalidades</div>
+            <h2 class="slide-h1">Mapeando os Limites Operacionais</h2>
+            <p class="slide-p">As regras de negócio ganham restrições numéricas rígidas através da definição de limites máximos e mínimos de relacionamento:</p>
+            <div style="background: #1e293b; padding: 30px; border-radius: 12px; text-align: center;">
+                <h3 style="color: white; margin-bottom: 20px; font-size: 1.8rem;">1 Veículo Cadastrado <----------> N Manutenções Corretivas</h3>
+                <p style="color: var(--amarelo); font-size: 1.3rem; line-height: 1.6;">
+                    Indica que um veículo específico da frota pode acumular nenhuma ou infinitas manutenções ao longo de sua vida útil, contudo, um registro de ordem de oficina de manutenção pertence obrigatoriamente a apenas um veículo da frota.
+                </p>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-13">
+            <div class="slide-tag">12. Modelo lógico</div>
+            <h2 class="slide-h1">A Amarração das Chaves Estrangeiras (FK)</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Cleitinho, como unimos duas tabelas distantes sem precisar reescrever as informações novamente?</div>
+                    <div class="emoji">🤩</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Através das Chaves Estrangeiras (Foreign Keys)! Uma chave estrangeira é uma coluna em uma tabela filha que aponta diretamente para a chave primária de uma tabela pai, estabelecendo o elo físico do relacionamento relacional.</div>
+                    <div class="emoji">🔗</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-14">
+            <div class="slide-tag">13. Primeira Forma Normal</div>
+            <h2 class="slide-h1">1NF - Forçando a Atomicidade Total</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Eu costumava salvar o endereço completo em um único campo de texto longo: 'Rua das Flores, 123, Sala B, Centro, Videira'. Isso é errado?</div>
+                    <div class="emoji">🧐</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Sim, isso infringe a Primeira Forma Normal! A 1NF exige que todos os campos sejam estritamente atômicos (indivisíveis). Desmembramos o endereço em campos distintos de rua, número, complemento, bairro e cidade, acabando com dados compostos.</div>
+                    <div class="emoji">🛑</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-15">
+            <div class="slide-tag">14. Segunda Forma Normal</div>
+            <h2 class="slide-h1">2NF - Resolvendo Chaves Compostas</h2>
+            <p class="slide-p">A Segunda Forma Normal exige que a estrutura já cumpra a 1NF e garante que todos os atributos que não são chaves dependam funcionalmente de toda a chave primária, e não apenas de parte dela.</p>
+            <div style="background: #1e293b; padding: 30px; border-radius: 12px; border-left: 5px solid var(--azul);">
+                <p style="color: #cbd5e1; font-size: 1.3rem; line-height: 1.8;">
+                    Na nossa tabela associativa de opcionais contratados, a chave primária é composta pela junção do código do contrato e o código do item opcional. Atributos como 'Quantidade Contratada' dependem de ambos os campos juntos. Informações descritivas puras do opcional foram migradas para sua própria tabela.
+                </p>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-16">
+            <div class="slide-tag">15. Terceira Forma Normal</div>
+            <h2 class="slide-h1">3NF - Erradicando Dependências Transitivas</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Na tabela de veículos eu tinha uma coluna salvando o valor diário de locação daquele automóvel específico. Isso causava problemas?</div>
+                    <div class="emoji">🤔</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Muitos problemas! O preço da locação não depende do chassi ou placa do automóvel, ele depende da categoria de mercado dele (Econômico, Premium). A 3NF manda isolar atributos independentes em tabelas próprias. O preço fica em Categorias!</div>
+                    <div class="emoji">✅</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-17">
+            <div class="slide-tag">16. Explicação das 17 Tabelas (Módulo Frota Base)</div>
+            <h2 class="slide-h1">Dicionário de Dados Operacional (1/5)</h2>
+            <p class="slide-p">Cleitinho estruturou meticulosamente as primeiras tabelas de domínio do núcleo do sistema comercial:</p>
+            <div class="grid-tabelas-slides">
+                <div class="item-tabela-slide">
+                    <strong>1. categorias_tarifas</strong>
+                    <p>Gerencia as classes de veículos (Ex: SUV, Sedan) e centraliza o valor padrão das diárias comerciais.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>2. marcas</strong>
+                    <p>Tabela de referência estática que padroniza os nomes dos fabricantes dos automóveis (Ex: Volkswagen, Ford).</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>3. modelos</strong>
+                    <p>Armazena os tipos de automóveis produzidos, vinculados obrigatoriamente a uma marca através de chave estrangeira.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>4. itens_opcionais</strong>
+                    <p>Lista o catálogo de acessórios extras disponíveis para contratação (Ex: Cadeirinha de Criança, GPS, Wi-Fi Móvel).</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-18">
+            <div class="slide-tag">16. Explicação das 17 Tabelas (Módulo Clientes e CRM)</div>
+            <h2 class="slide-h1">Dicionário de Dados Operacional (2/5)</h2>
+            <p class="slide-p">Tabelas dedicadas ao relacionamento com o cliente e segurança jurídica de trânsito:</p>
+            <div class="grid-tabelas-slides">
+                <div class="item-tabela-slide">
+                    <strong>5. clientes</strong>
+                    <p>Base unificada com os dados cadastrais centrais dos tomadores, organizando pessoas físicas e jurídicas corporativas.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>6. enderecos_clientes</strong>
+                    <p>Tabela satélite em relação de um-para-muitos que particiona os logradouros, respeitando a atomicidade da 1NF.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>7. condutores</strong>
+                    <p>Guarda os motoristas autorizados que assumirão o volante físicos dos veículos, validando registros de CNH.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-19">
+            <div class="slide-tag">16. Explicação das 17 Tabelas (Módulo Ativos e Custos)</div>
+            <h2 class="slide-h1">Dicionário de Dados Operacional (3/5)</h2>
+            <p class="slide-p">Tabelas voltadas à proteção e monitoramento patrimonial físico da empresa:</p>
+            <div class="grid-tabelas-slides">
+                <div class="item-tabela-slide">
+                    <strong>8. veiculos</strong>
+                    <p>A tabela física central da frota, agrupando placas, números de chassi, cores e status operacionais atuais.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>9. manutencoes</strong>
+                    <p>Registra as ordens de serviço preventivas e mecânicas, amarrando valores de custos gerados por veículo.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>10. multas_transito</strong>
+                    <p>Controle de infrações de trânsito notificadas, associadas ao veículo infrator e ao contrato de locação vigente.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-20">
+            <div class="slide-tag">16. Explicação das 17 Tabelas (Módulo Core Business)</div>
+            <h2 class="slide-h1">Dicionário de Dados Operacional (4/5)</h2>
+            <p class="slide-p">As tabelas que sustentam o faturamento direto da atividade-fim da locadora:</p>
+            <div class="grid-tabelas-slides">
+                <div class="item-tabela-slide">
+                    <strong>11. reservas</strong>
+                    <p>Controla as intenções e agendamentos futuros de locação por categoria de veículo solicitada pelos clientes.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>12. locacoes</strong>
+                    <p>Tabela fato mestre. Consolida o fechamento de contratos ligando Cliente, Motorista, Automóvel e prazos de entrega.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>13. locacoes_opcionais</strong>
+                    <p>Tabela de junção muitos-para-muitos (N:M) que armazena a quantidade de acessórios em cada locação.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>14. vistorias</strong>
+                    <p>Audita as condições mecânicas e de lataria do veículo nos momentos cruciais de saída e de retorno da posse.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-21">
+            <div class="slide-tag">16. Explicação das 17 Tabelas (Módulo Contabilidade DRE)</div>
+            <h2 class="slide-h1">Dicionário de Dados Operacional (5/5)</h2>
+            <p class="slide-p">Estrutura avançada de lançamentos financeiros que eliminou de vez as planilhas do Guizinho:</p>
+            <div class="grid-tabelas-slides">
+                <div class="item-tabela-slide">
+                    <strong>15. centros_custo</strong>
+                    <p>Gerencia as divisões físicas ou filiais corporativas da locadora para análises isoladas de lucratividade de filiais.</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>16. contas_contabeis</strong>
+                    <p>Plano de contas estruturado que padroniza as naturezas operacionais (Ex: Receita de Locação, Despesa com Pneu).</p>
+                </div>
+                <div class="item-tabela-slide">
+                    <strong>17. lancamentos_financeiros</strong>
+                    <p>O livro caixa definitivo. Grava entradas e saídas de capital acopladas aos centros e naturezas correspondentes.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" id="slide-22">
+            <div class="slide-tag">17. Modelo físico SQL</div>
+            <h2 class="slide-h1">Da Abstração para a Linguagem DDL Real</h2>
+            <p class="slide-p">Veja uma fração real do script de criação executado no servidor MySQL/MariaDB para consolidar as tabelas:</p>
+            
+            <div class="box-sql">
+CREATE TABLE locacoes (
+    id_locacao INT AUTO_INCREMENT PRIMARY KEY,
+    id_cliente INT NOT NULL,
+    id_veiculo INT NOT NULL,
+    data_retirada DATETIME NOT NULL,
+    
+    /* Configuração de Integridade Referencial Estrutural */
+    CONSTRAINT fk_locacao_cliente FOREIGN KEY (id_cliente) REFERENCES clientes(id_cliente) ON DELETE RESTRICT,
+    CONSTRAINT fk_locacao_veiculo FOREIGN KEY (id_veiculo) REFERENCES veiculos(id_veiculo) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+            </div>
+        </div>
+
+        <div class="slide" id="slide-23">
+            <div class="slide-tag">18. Resultados obtidos</div>
+            <h2 class="slide-h1">A Transformação de Negócio Alcançada</h2>
+            <div style="background: #1e293b; padding: 40px; border-radius: 12px; border-left: 5px solid var(--verde);">
+                <ul style="color: #cbd5e1; font-size: 1.4rem; line-height: 2; margin-left: 20px;">
+                    <li><strong>Redundância Zero:</strong> Cada dado comercial possui um único endereço físico correto no disco.</li>
+                    <li><strong>Velocidade Exponencial:</strong> Consultas complexas cruzam dados através de chaves indexadas.</li>
+                    <li><strong>Segurança Jurídica:</strong> Históricos de manutenções e multas imutáveis vinculados ao motorista certo.</li>
+                    <li><strong>Escalabilidade Financeira:</strong> Lançamentos contábeis automatizados a cada clique operacional.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="slide slide-centro" id="slide-24">
+            <div class="slide-tag">19. Demonstração ERP</div>
+            <h1 class="slide-h1">A Validação Prática do Modelo Relacional</h1>
+            <p class="slide-p" style="margin: 0 auto 40px auto;">
+                Cleitinho desenvolveu um ecossistema de testes contendo 17 painéis funcionais independentes para gerenciar os comandos manuais de INSERT, SELECT e DELETE em cada tabela estruturada.
+            </p>
+            
+            <button class="btn" style="font-size: 1.3rem; padding: 20px 45px; box-shadow: 0 10px 20px rgba(59,130,246,0.5);" onclick="iniciarERP()">
+                🚀 Executar Protótipo GuizaLocadora (17 Tabelas)
+            </button>
+        </div>
+
+        <div class="slide" id="slide-25">
+            <div class="slide-tag">20. Conclusão</div>
+            <h2 class="slide-h1">Informação Íntegra Significa Lucro Prático</h2>
+            <div class="painel-hq">
+                <div class="ator">
+                    <div class="fala">Cleitinho, você resgatou a minha locadora da falência operacional! Com esse banco de dados robusto de 17 tabelas em 3NF, consigo ver o lucro real de cada filial e expandir sem medo de perder o controle!</div>
+                    <div class="emoji">👑</div>
+                    <div class="nome">Guizinho</div>
+                </div>
+                <div class="ator">
+                    <div class="fala">Exatamente! Sistemas de sucesso não são feitos apenas de telas bonitas, eles são sustentados por uma modelagem de dados inteligente e consistente. O GuizaLocadora está preparado para dominar o mercado nacional!</div>
+                    <div class="emoji">🚀</div>
+                    <div class="nome">Cleitinho</div>
+                </div>
+            </div>
+            <div style="text-align: center; margin-top: 30px;">
+                <p style="color: var(--amarelo); font-size: 1.5rem; font-weight: bold;">Pitch Finalizado. Agradecemos a atenção da banca avaliadora!</p>
+            </div>
+        </div>
+
+        <div class="controles-slides">
+            <button class="btn btn-sec" onclick="mudarSlide(-1)" id="btn-ant">« Voltar</button>
+            <div class="contador-slide" id="contador-texto">1 / 25</div>
+            <button class="btn" onclick="mudarSlide(1)" id="btn-prox">Avançar »</button>
+        </div>
+    </div>
+
+    <div id="camada-erp">
+        
+        <aside class="sidebar">
+            <div class="logo">🚙 Guiza<span>ERP</span></div>
+            
+            <div class="titulo-menu">Domínio de Dados</div>
+            <div class="menu-item ativo" onclick="abrirAba('categorias_tarifas', this)">1. Categorias e Tarifas</div>
+            <div class="menu-item" onclick="abrirAba('marcas', this)">2. Marcas de Veículos</div>
+            <div class="menu-item" onclick="abrirAba('modelos', this)">3. Modelos de Veículos</div>
+            <div class="menu-item" onclick="abrirAba('itens_opcionais', this)">4. Itens Opcionais</div>
+            
+            <div class="titulo-menu">Entidades CRM</div>
+            <div class="menu-item" onclick="abrirAba('clientes', this)">5. Tabela Clientes</div>
+            <div class="menu-item" onclick="abrirAba('enderecos_clientes', this)">6. Tabela Endereços</div>
+            <div class="menu-item" onclick="abrirAba('condutores', this)">7. Tabela Condutores</div>
+            
+            <div class="titulo-menu">Patrimônio / Frota</div>
+            <div class="menu-item" onclick="abrirAba('veiculos', this)">8. Tabela Veículos</div>
+            <div class="menu-item" onclick="abrirAba('manutencoes', this)">9. Tabela Manutenções</div>
+            <div class="menu-item" onclick="abrirAba('multas_transito', this)">10. Tabela Multas</div>
+            
+            <div class="titulo-menu">Fato / Operacional</div>
+            <div class="menu-item" onclick="abrirAba('reservas', this)">11. Tabela Reservas</div>
+            <div class="menu-item" onclick="abrirAba('locacoes', this)">12. Tabela Locações</div>
+            <div class="menu-item" onclick="abrirAba('locacoes_opcionais', this)">13. Tabela Loc/Opcionais</div>
+            <div class="menu-item" onclick="abrirAba('vistorias', this)">14. Tabela Vistorias</div>
+
+            <div class="titulo-menu">DRE Financeiro</div>
+            <div class="menu-item" onclick="abrirAba('centros_custo', this)">15. Centros de Custo</div>
+            <div class="menu-item" onclick="abrirAba('contas_contabeis', this)">16. Contas Contábeis</div>
+            <div class="menu-item" onclick="abrirAba('lancamentos_financeiros', this)">17. Lançamentos (Caixa)</div>
+            
+            <div class="btn-encerrar" onclick="encerrarERP()">Voltar ao Pitch</div>
+        </aside>
+
+        <main class="main-erp">
+            <header class="topbar">
+                <h2 class="titulo-aba" id="titulo-aba">Tabela: categorias_tarifas</h2>
+                <div style="font-weight: 700; color: var(--verde);">● SGBD Ativo e Relacionado</div>
+            </header>
+
+            <div class="viewport">
+                <div id="container-abas">
+                    </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="toasts"></div>
+
+    <script>
+        /* ==========================================================================
+           4. CONTROLADOR DOS SLIDES DO PITCH
+           ========================================================================== */
+        let slideAtual = 1;
+        const totalSlides = 25;
+        
+        function mudarSlide(direcao) {
+            document.getElementById(`slide-${slideAtual}`).classList.remove('ativo');
+            slideAtual += direcao;
+            if(slideAtual < 1) slideAtual = 1;
+            if(slideAtual > totalSlides) slideAtual = totalSlides;
+            document.getElementById(`slide-${slideAtual}`).classList.add('ativo');
+            
+            document.getElementById('contador-texto').innerText = `${slideAtual} / ${totalSlides}`;
+            document.getElementById('btn-ant').disabled = (slideAtual === 1);
+            document.getElementById('btn-prox').disabled = (slideAtual === totalSlides);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (document.getElementById('camada-slides').style.display !== 'none') {
+                if (e.key === 'ArrowRight' || e.key === ' ') mudarSlide(1);
+                if (e.key === 'ArrowLeft') mudarSlide(-1);
+            }
+        });
+
+        /* ==========================================================================
+           5. CONTROLADOR DO BANCO DE DADOS DO PROTÓTIPO ERP
+           ========================================================================== */
+        const tabelasFisicas = [
+            'categorias_tarifas', 'marcas', 'modelos', 'itens_opcionais',
+            'clientes', 'enderecos_clientes', 'condutores',
+            'veiculos', 'manutencoes', 'multas_transito',
+            'reservas', 'locacoes', 'locacoes_opcionais', 'vistorias',
+            'centros_custo', 'contas_contabeis', 'lancamentos_financeiros'
+        ];
+
+        const esquemaColunas = {
+            'categorias_tarifas': {
+                desc: "1. categorias_tarifas: Gerencia os perfis comerciais da frota (Ex: Hatch Econômico, SUV) e blinda a terceira forma normal concentrando os valores base de precificação diária fora do veículo.",
+                cols: [{id: 'nome_categoria', label: 'Nome Categoria', type: 'text'}, {id: 'valor_diaria_base', label: 'Valor Diária Base', type: 'number'}]
+            },
+            'marcas': {
+                desc: "2. marcas: Tabela referencial pura de domínio. Padroniza os nomes comerciais dos fabricantes do mercado, extinguindo erros de digitação e duplicidades de nomes.",
+                cols: [{id: 'nome_marca', label: 'Nome Fabricante', type: 'text'}]
+            },
+            'modelos': {
+                desc: "3. modelos: Relaciona de um-para-muitos com a tabela de marcas. Detalha os veículos fabricados carregando uma chave estrangeira de identificação.",
+                cols: [{id: 'id_marca', label: 'ID Chave Estrangeira Marca', type: 'number'}, {id: 'nome_modelo', label: 'Nome do Modelo', type: 'text'}]
+            },
+            'itens_opcionais': {
+                desc: "4. itens_opcionais: Centraliza as definições de acessórios disponíveis para os contratos do Guizinho, controlando os respectivos custos adicionais por dia.",
+                cols: [{id: 'nome_opcional', label: 'Nome Opcional', type: 'text'}, {id: 'valor_diaria', label: 'Preço Diário Opcional', type: 'number'}]
+            },
+            'clientes': {
+                desc: "5. clientes: Armazena os dados mestre unificados dos contratantes, isolando chaves de documentos obrigatórios como CPF ou CNPJ.",
+                cols: [{id: 'tipo_pessoa', label: 'Tipo (Física / Jurídica)', type: 'text'}, {id: 'nome_razao_social', label: 'Nome Comercial / Razão Social', type: 'text'}, {id: 'documento', label: 'Documento Nacional (UK)', type: 'text'}]
+            },
+            'enderecos_clientes': {
+                desc: "6. enderecos_clientes: Particiona e atomiza os componentes geográficos dos clientes em relação um-para-muitos, cumprindo rigorosamente as diretrizes da Primeira Forma Normal.",
+                cols: [{id: 'id_cliente', label: 'ID Chave Estrangeira Cliente', type: 'number'}, {id: 'logradouro', label: 'Rua / Avenida', type: 'text'}, {id: 'cidade', label: 'Cidade Sede', type: 'text'}]
+            },
+            'condutores': {
+                desc: "7. condutores: Registra os indivíduos físicos credenciados a assumirem a direção dos veículos locados, controlando datas e numerações de CNH.",
+                cols: [{id: 'id_cliente', label: 'ID Chave Estrangeira Cliente', type: 'number'}, {id: 'nome_condutor', label: 'Nome Completo Condutor', type: 'text'}, {id: 'cnh', label: 'Registro CNH', type: 'text'}]
+            },
+            'veiculos': {
+                desc: "8. veiculos: O inventário central físico de ativos do Guizinho. Conecta marcas, modelos e categorias vigentes a chassis e placas imutáveis.",
+                cols: [{id: 'id_modelo', label: 'ID Chave Estrangeira Modelo', type: 'number'}, {id: 'id_categoria', label: 'ID Chave Estrangeira Categoria', type: 'number'}, {id: 'placa', label: 'Placa Nacional do Veículo', type: 'text'}]
+            },
+            'manutencoes': {
+                desc: "9. manutencoes: Controla a integridade operacional mecânica dos carros da frota, agrupando datas e despesas diretas geradas em oficinas.",
+                cols: [{id: 'id_veiculo', label: 'ID Chave Estrangeira Veículo', type: 'number'}, {id: 'descricao', label: 'Descrição Mecânica', type: 'text'}, {id: 'valor_custo', label: 'Custo Total Serviço', type: 'number'}]
+            },
+            'multas_transito': {
+                desc: "10. multas_transito: Conecta infrações rodoviárias identificadas à placa do carro e ao respectivo contrato de locação do cliente responsável.",
+                cols: [{id: 'id_veiculo', label: 'ID Chave Estrangeira Veículo', type: 'number'}, {id: 'id_locacao', label: 'ID Chave Estrangeira Locação', type: 'number'}, {id: 'valor_multa', label: 'Valor Financeiro Multa', type: 'number'}]
+            },
+            'reservas': {
+                desc: "11. reservas: Armazena previsões de demandas futuras solicitadas por clientes, otimizando os cronogramas de disponibilidade da frota física.",
+                cols: [{id: 'id_cliente', label: 'ID Chave Estrangeira Cliente', type: 'number'}, {id: 'id_categoria', label: 'ID Chave Estrangeira Categoria', type: 'number'}, {id: 'data_prevista', label: 'Data Agendada', type: 'text'}]
+            },
+            'locacoes': {
+                desc: "12. locacoes: Tabela fato agregadora central do GuizaLocadora. Vincula fisicamente o cliente pagador, o motorista habilitado e o veículo retirado do pátio.",
+                cols: [{id: 'id_cliente', label: 'ID Chave Estrangeira Cliente', type: 'number'}, {id: 'id_condutor', label: 'ID Chave Estrangeira Condutor', type: 'number'}, {id: 'id_veiculo', label: 'ID Chave Estrangeira Veículo', type: 'number'}]
+            },
+            'locacoes_opcionais': {
+                desc: "13. locacoes_opcionais: Tabela associativa relacional responsável por sanar o relacionamento muitos-para-muitos (N:M) existente entre contratos e opcionais.",
+                cols: [{id: 'id_locacao', label: 'ID Chave Estrangeira Locação', type: 'number'}, {id: 'id_opcional', label: 'ID Chave Estrangeira Opcional', type: 'number'}, {id: 'quantidade', label: 'Quantidade Solicitada', type: 'number'}]
+            },
+            'vistorias': {
+                desc: "14. vistorias: Registra o laudo técnico do estado físico e avarias estruturais do veículo nos instantes de saída da garagem e recepção de retorno.",
+                cols: [{id: 'id_locacao', label: 'ID Chave Estrangeira Locação', type: 'number'}, {id: 'tipo_vistoria', label: 'Tipo (SAÍDA / RETORNO)', type: 'text'}, {id: 'avarias_detectadas', label: 'Avarias Identificadas', type: 'text'}]
+            },
+            'centros_custo': {
+                desc: "15. centros_custo: Organiza a contabilidade gerencial por estabelecimentos comerciais físicos, garantindo a visualização de faturamento por filiais.",
+                cols: [{id: 'nome_centro_custo', label: 'Nome da Filial / Unidade', type: 'text'}]
+            },
+            'contas_contabeis': {
+                desc: "16. contas_contabeis: Estrutura o plano de contas oficial da empresa, categorizando e segmentando naturezas de receitas ou despesas comerciais.",
+                cols: [{id: 'nome_conta', label: 'Nome da Conta Contábil', type: 'text'}, {id: 'tipo_conta', label: 'Natureza (Entrada / Saída)', type: 'text'}]
+            },
+            'lancamentos_financeiros': {
+                desc: "17. lancamentos_financeiros: O caixa geral integrado do SGBD. Registra as movimentações ligadas obrigatoriamente a uma conta e uma filial.",
+                cols: [{id: 'id_centro_custo', label: 'ID Chave Estrangeira Centro', type: 'number'}, {id: 'id_conta_contabil', label: 'ID Chave Estrangeira Conta', type: 'number'}, {id: 'valor_movimentado', label: 'Valor Monetário (R$)', type: 'number'}]
+            }
+        };
+
+        let dadosBanco = {};
+
+        function inicializarAbas() {
+            const container = document.getElementById('container-abas');
+            
+            tabelasFisicas.forEach((tabela, idx) => {
+                dadosBanco[tabela] = [];
+                
+                const meta = esquemaColunas[tabela];
+                const formHtml = meta.cols.map(c => `
+                    <div class="form-grupo">
+                        <label>${c.label}</label>
+                        <input type="${c.type}" id="input_${tabela}_${c.id}" class="input-form" required>
+                    </div>
+                `).join('');
+
+                container.innerHTML += `
+                    <div id="aba-${tabela}" class="aba-erp ${idx === 0 ? 'ativa' : ''}">
+                        <div class="info-explicacao-tabela">
+                            <strong>Explicação Técnica de Cleitinho:</strong><br>
+                            ${meta.desc}
+                        </div>
+                        <div class="card">
+                            <div class="card-header">DML: Instrução INSERT INTO ${tabela}</div>
+                            <form onsubmit="controladorBD.executarInsert('${tabela}', event)">
+                                <div class="form-grid">${formHtml}</div>
+                                <div style="text-align: right;">
+                                    <button type="submit" class="btn-submit">Executar Transação SQL</button>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">DQL: Resultado Físico de SELECT * FROM ${tabela}</div>
+                            <div class="table-wrapper">
+                                <table class="data-table">
+                                    <thead id="th_${tabela}"><tr><th>Estrutura da Tabela</th></tr></thead>
+                                    <tbody id="tb_${tabela}"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function abrirAba(tabela, elemento) {
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('ativo'));
+            elemento.classList.add('ativo');
+            
+            document.querySelectorAll('.aba-erp').forEach(a => a.classList.remove('ativa'));
+            document.getElementById(`aba-${tabela}`).classList.add('ativa');
+            document.getElementById('titulo-aba').innerText = `Tabela Ativa: ${tabela}`;
+        }
+
+        function iniciarERP() {
+            document.getElementById('camada-slides').style.display = 'none';
+            document.getElementById('camada-erp').style.display = 'grid';
+            
+            // Chama a nova função da API em vez do mock antigo!
+            controladorBD.carregarDadosAPI(); 
+        }
+
+        function encerrarERP() {
+            document.getElementById('camada-erp').style.display = 'none';
+            document.getElementById('camada-slides').style.display = 'block';
+            
+            document.getElementById(`slide-${slideAtual}`).classList.remove('ativo');
+            slideAtual = 24; // Retorna para o slide de gatilho do ERP
+            document.getElementById(`slide-${slideAtual}`).classList.add('ativo');
+            document.getElementById('contador-texto').innerText = `${slideAtual} / ${totalSlides}`;
+            document.getElementById('btn-ant').disabled = false;
+            document.getElementById('btn-prox').disabled = false;
+        }
+
+        function mostrarToast(msg) {
+            const container = document.getElementById('toasts');
+            const t = document.createElement('div');
+            t.className = 'toast'; t.innerText = msg;
+            container.appendChild(t);
+            setTimeout(() => t.remove(), 4000);
+        }
+
+        const API_URL = 'http://localhost/BANCO_DE_DADOS/api.php'; 
+
+const controladorBD = {
+    // 1. Método para buscar os dados do PHP (Substitui o popularMockBase)
+    carregarDadosAPI: async () => {
+        try {
+            // Chama a rota configurada no seu api.php para o dashboard
+            const response = await fetch(`${API_URL}?action=buscar_dashboard`);
+            
+            if (!response.ok) {
+                throw new Error(`Erro HTTP: ${response.status}`);
+            }
+
+            const dados = await response.json();
+
+            // Mapeia os dados reais vindos do banco para o objeto local
+            // O PHP deve retornar os arrays nomeados, ex: { "clientes": [...], "locacoes": [...] }
+            Object.keys(dados).forEach(tabela => {
+                if(!dadosBanco[tabela]) dadosBanco[tabela] = [];
+                dadosBanco[tabela] = dados[tabela];
+            });
+
+            controladorBD.renderizarGrids();
+            // mostrarToast(`Conexão ACID estabelecida. Dados carregados do BD!`);
+            
+        } catch (erro) {
+            console.error("Falha ao buscar dados do BD:", erro);
+            alert("Erro ao conectar com a API PHP. Verifique se o servidor local está rodando.");
+        }
+    },
+
+    // 2. Método para enviar o INSERT para o PHP
+    executarInsert: async (tabela, e) => {
+        e.preventDefault();
+        
+        // Coleta os dados digitados no formulário
+        const novoRegistro = {};
+        esquemaColunas[tabela].cols.forEach(c => {
+            novoRegistro[c.id] = document.getElementById(`input_${tabela}_${c.id}`).value;
+        });
+        
+        try {
+            // Envia um POST para o PHP. 
+            // Obs: Você precisará criar a lógica action=inserir_generico no seu api.php
+            const response = await fetch(`${API_URL}?action=inserir&tabela=${tabela}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(novoRegistro)
+            });
+
+            const resultado = await response.json();
+
+            if (resultado.success) {
+                mostrarToast(`Sucesso: Registro gravado na tabela '${tabela}' do BD!`);
+                e.target.reset();
+                
+                // Recarrega todos os dados diretos da fonte de verdade (SGBD)
+                await controladorBD.carregarDadosAPI(); 
+            } else {
+                mostrarToast(`Erro do BD: ${resultado.error}`);
+            }
+
+        } catch (erro) {
+            console.error(erro);
+            mostrarToast(`Erro de rede ao tentar gravar na tabela '${tabela}'.`);
+        }
+    },
+
+    // 3. Método para enviar o DELETE para o PHP
+    executarDelete: async (tabela, idx) => {
+        if(confirm(`Executar comando DELETE no registro da tabela ${tabela} no banco de dados real?`)) {
+            
+            // Pega a linha atual para descobrir o ID da chave primária que precisa ser deletado
+            const linha = dadosBanco[tabela][idx];
+            const nomeColunaId = Object.keys(linha).find(col => col.startsWith('id_'));
+            const idRegistro = linha[nomeColunaId];
+
+            try {
+                // Chama a API pedindo a exclusão (requer implementação no api.php)
+                const response = await fetch(`${API_URL}?action=deletar&tabela=${tabela}&id=${idRegistro}`, {
+                    method: 'POST' // Ou 'DELETE' dependendo da sua arquitetura REST
+                });
+
+                const resultado = await response.json();
+
+                if (resultado.success) {
+                    mostrarToast(`Sucesso: Registro removido via DDL da tabela '${tabela}' no SGBD!`);
+                    
+                    // Recarrega a grade com a base atualizada
+                    await controladorBD.carregarDadosAPI();
+                } else {
+                    mostrarToast(`Bloqueio de Integridade: ${resultado.error}`);
+                }
+
+            } catch (erro) {
+                console.error(erro);
+                mostrarToast(`Erro ao tentar remover o registro.`);
+            }
+        }
+    },
+
+    // 4. Renderização (mantida com a mesma lógica visual)
+    renderizarGrids: () => {
+        tabelasFisicas.forEach(tabela => {
+            const th = document.getElementById(`th_${tabela}`);
+            const tb = document.getElementById(`tb_${tabela}`);
+            
+            // Tratamento caso a tabela ainda não exista no objeto
+            const dados = dadosBanco[tabela] || [];
+
+            if (dados.length === 0) {
+                th.innerHTML = `<tr><th>Status de Memória</th></tr>`;
+                tb.innerHTML = `<tr><td style="text-align:center; padding:20px; color:#94a3b8;">Nenhum registro armazenado na tabela física.</td></tr>`;
+                return;
+            }
+
+            const colunas = Object.keys(dados[0]);
+            th.innerHTML = `<tr>${colunas.map(c => `<th>${c}</th>`).join('')}<th>Ações Relacionais</th></tr>`;
+
+            tb.innerHTML = dados.map((linha, idx) => {
+                const cels = colunas.map(c => {
+                    if(c.includes('id')) return `<td><strong style="color:var(--azul); font-family:var(--fonte-codigo);">${linha[c]}</strong></td>`;
+                    return `<td>${linha[c]}</td>`;
+                }).join('');
+                
+                return `<tr>${cels}<td><button class="btn-acao btn-excluir" onclick="controladorBD.executarDelete('${tabela}', ${idx})">Remover (DELETE)</button></td></tr>`;
+            }).join('');
+        });
+    }
+};
+
+        window.onload = () => {
+            inicializarAbas();
+            document.getElementById('btn-ant').disabled = true;
+        };
+    </script>
+</body>
+</html>
